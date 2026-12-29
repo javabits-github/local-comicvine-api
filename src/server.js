@@ -1413,6 +1413,35 @@ function sendJson(response, statusCode, body, compression = { enabled: false, mi
   response.end(buffer);
 }
 
+// The live API gives every nested collection a resource-specific singular tag
+// (e.g. a volume's <issues> holds <issue> entries, not a generic <item>) —
+// comicvine-aware clients (Mylar3, Comicarr) key their XML parsing off exactly
+// that tag name, so a generic fallback silently yields zero parsed entries for
+// every nested collection. Covers the "_credits" suffix convention plus the
+// plain plural names documented in fieldConfig.js's volume/person collections.
+const NESTED_COLLECTION_ITEM_NAMES = {
+  issues: "issue",
+  issue_credits: "issue",
+  characters: "character",
+  character_credits: "character",
+  created_characters: "character",
+  people: "person",
+  person_credits: "person",
+  teams: "team",
+  team_credits: "team",
+  locations: "location",
+  location_credits: "location",
+  objects: "object",
+  object_credits: "object",
+  concepts: "concept",
+  concept_credits: "concept",
+  story_arcs: "story_arc",
+  story_arc_credits: "story_arc",
+  volumes: "volume",
+  volume_credits: "volume",
+  powers: "power"
+};
+
 // Serialize the shared ComicVine envelope; resultItemName distinguishes collection types in XML.
 function sendFormattedResponse(response, body, format, callback, resultItemName = "result", compression = { enabled: false, minSize: 0 }) {
   if (format === "xml") {
@@ -1426,7 +1455,7 @@ function sendFormattedResponse(response, body, format, callback, resultItemName 
     const toXml = (name, value) => {
       if (value === null || value === undefined) return `<${name}></${name}>`;
       if (Array.isArray(value)) {
-        const itemName = name === "results" ? resultItemName : "item";
+        const itemName = name === "results" ? resultItemName : (NESTED_COLLECTION_ITEM_NAMES[name] || "item");
         return `<${name}>${value.map((item) => toXml(itemName, item)).join("")}</${name}>`;
       }
       if (typeof value === "object") {
